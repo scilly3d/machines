@@ -115,7 +115,8 @@ test('coach: calls each block, then "dig in" after a while under target, and not
   assert.deepEqual(said, ['go', 'low', 'good']);
 });
 
-import { cleanRider, loadRiders, saveRiders, learnedSteady } from '../src/workout/riders.js';
+import { profileLine } from '../src/workout/profiles-ui.js';
+import { cleanRider, firstWatts, tidyRiders, loadRiders, saveRiders, learnedSteady } from '../src/workout/riders.js';
 import { sessionsFor } from '../src/workout/sessions.js';
 
 test('riders: stored and cleaned, with one default', () => {
@@ -129,6 +130,15 @@ test('riders: stored and cleaned, with one default', () => {
   const back = loadRiders(storage);
   assert.deepEqual(back.list[1], { ...r.list[1], age: 11, steadyWatts: 55, intensity: 85 });
   assert.equal(back.last, r.list[1].id);
+});
+
+test('profiles: made-up people nobody used go, everyone else stays with all they have', () => {
+  assert.deepEqual(loadRiders({ getItem: () => null }, { empty: true }), { list: [], last: null });
+  const list = [{ id: 'a', name: 'Person 1' }, { id: 'b', name: 'Person 2' }, { id: 'c', name: 'Person 3', age: 11 }, { id: 'd', name: 'Sam' }, { id: 'e', name: 'Person 4', app: { journeys: { rowed: { x: 5 } } } }, { id: 'f', name: 'Person 5', app: { journeys: { at: null, rowed: {} } } }].map(cleanRider);
+  const r = { list, last: 'a' }; assert.ok(tidyRiders(r, new Set(['b']))); assert.deepEqual(r.list.map((x) => x.id), ['b', 'c', 'd', 'e']); assert.equal(r.last, 'b'); assert.equal(r.list, list);
+  assert.equal(new Set(r.list.map((x) => x.colour)).size, 4); assert.equal(cleanRider(r.list[1]).colour, 1); assert.ok(!tidyRiders(r, new Set(['b'])), 'nothing more to do');
+  assert.equal(firstWatts(11), 55); assert.equal(firstWatts(0), 150);
+  const now = Date.UTC(2027, 0, 6, 12); assert.equal(profileLine(r.list[0], [], now), 'No rows yet'); assert.match(profileLine(r.list[0], [{ when: now - 864e5, day: '2027-01-05', real: true }], now), /^1 of 3 rows this week\. Last rowed yesterday\.$/);
 });
 
 test('under 14: only free rows and steady rows up to 30 minutes', () => {

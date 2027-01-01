@@ -107,6 +107,7 @@ Everything here is kept in the browser on that device and sent nowhere. What is 
 - **The log** (`log.js`): every row of a minute or more, per rider, in IndexedDB: an entry, a trace second by second, and each stroke. A copy is written every few seconds
   while rowing, so that one cut short can be gone on with. Rows without a machine are kept, but count towards nothing.
 - **The history page** (`history-ui.js`, `charts.js`, `history.css`): weeks against a goal, every row with its charts, bests, zones or stickers, and plans. `today-ui.js` is its short form for a start screen.
+- **Profiles** (`profiles-ui.js`, `profiles.css`): "Who's rowing?", shown when an app opens. A name, age, steady watts and colour for each person; their rows, bests, plan and progress go with it. Removing one removes their rows. `tidyRiders` clears out made-up people nobody used.
 - **Bests** (`bests.js`): fastest 500 m, 2 km and 5 km anywhere in a row, furthest in 30 minutes, longest, and races. Worked out from the log each time.
 - **Zones** (`zones.js`): a finished 2 km test sets the steady watts to 70% of its average, and the bands follow (easy, steady, firm, hard, all out: shares of 2 km power, sources in `sessions.js`).
   Heart zones are shares of the most the heart does: typed, or from age, or the highest seen.

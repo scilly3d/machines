@@ -11,9 +11,10 @@ import { EFFORTS, YOUNG_UNDER, isYoung } from './sessions.js';
 const STORE = 'white-water.custom';
 export const LIMITS = {
   rows: 8, reps: 30, blocks: 60,
-  time: [10, 3600], dist: [100, 10000], rest: [0, 600],
+  time: [10, 3600], dist: [100, 10000], rest: [0, 600], rate: [14, 40],
   youngMinutes: 30, // under 14: steady rows up to 30 minutes in all (sessions.js, British Rowing level 1)
 };
+export const PICKABLE = Object.keys(EFFORTS).filter((k) => k !== 'test'); // the 2 km test's own is for the test
 export const YOUNG_EFFORTS = ['easy', 'steady'];
 
 const num = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? +v : d);
@@ -36,8 +37,9 @@ export function cleanRow(r = {}) {
     reps: Math.round(clamp(num(r.reps, 4), [1, LIMITS.reps])),
     by,
     amount: Math.round(clamp(num(r.amount, by === 'dist' ? 500 : 240), LIMITS[by])),
-    effort: EFFORTS[r.effort] ? r.effort : 'hard',
+    effort: PICKABLE.includes(r.effort) ? r.effort : 'hard',
     rest: Math.round(clamp(num(r.rest, 60), LIMITS.rest)),
+    ...(num(r.rate, 0) > 0 ? { rate: Math.round(clamp(+r.rate, LIMITS.rate)) } : {}), // strokes a minute, if any are asked for
   };
 }
 
@@ -47,15 +49,15 @@ export function cleanCustom(c = {}) {
 }
 
 // A custom session as a word for a web address, 'own:4x240s.hard.120_1x500m.easy.0', and its rows back again, or null.
-export const customWord = (c) => `own:${c.rows.map((r) => `${r.reps}x${r.amount}${r.by === 'dist' ? 'm' : 's'}.${r.effort}.${r.rest}`).join('_')}`;
+export const customWord = (c) => `own:${c.rows.map((r) => `${r.reps}x${r.amount}${r.by === 'dist' ? 'm' : 's'}.${r.effort}.${r.rest}${r.rate ? `.${r.rate}` : ''}`).join('_')}`;
 export function customFrom(word) {
   if (!word?.startsWith('own:')) return null;
-  const rows = word.slice(4).split('_').map((p) => /^(\d+)x(\d+)([ms])\.(\w+)\.(\d+)$/.exec(p)).filter(Boolean);
-  return rows.length ? rows.map(([, reps, amount, by, effort, rest]) => ({ reps: +reps, amount: +amount, by: by === 'm' ? 'dist' : 'time', effort, rest: +rest })) : null;
+  const rows = word.slice(4).split('_').map((p) => /^(\d+)x(\d+)([ms])\.(\w+)\.(\d+)(?:\.(\d+))?$/.exec(p)).filter(Boolean);
+  return rows.length ? rows.map(([, reps, amount, by, effort, rest, rate]) => ({ reps: +reps, amount: +amount, by: by === 'm' ? 'dist' : 'time', effort, rest: +rest, ...(rate ? { rate: +rate } : {}) })) : null;
 }
 
 const amountText = (r) => (r.by === 'dist' ? `${r.amount} m` : r.amount % 60 ? `${showTime(r.amount)}` : `${r.amount / 60} min`);
-const rowText = (r) => `${r.reps > 1 ? `${r.reps} × ` : ''}${amountText(r)} ${EFFORTS[r.effort].name}`;
+const rowText = (r) => `${r.reps > 1 ? `${r.reps} × ` : ''}${amountText(r)} ${EFFORTS[r.effort].name}${r.rate ? ` at ${r.rate}` : ''}`;
 
 export function customName(c) {
   return c.rows.map(rowText).join(', ');
@@ -69,7 +71,7 @@ export function customBlocks(c) {
   for (const r of c.rows) {
     for (let i = 0; i < r.reps; i++) {
       k++;
-      out.push({ kind: 'work', [r.by]: r.amount, effort: r.effort, label: `${amountText(r)} ${k}/${all}` });
+      out.push({ kind: 'work', [r.by]: r.amount, effort: r.effort, ...(r.rate ? { rate: r.rate } : {}), label: `${amountText(r)} ${k}/${all}` });
       if (k < all && r.rest > 0) out.push({ kind: 'rest', time: r.rest, effort: null, label: 'Rest' });
     }
   }

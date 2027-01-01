@@ -1,7 +1,7 @@
 // Riders: the people who share a machine, one rowing at a time. They are not called rowers by default, as that is also the machine's name.
 // Each keeps a name, an age, their steady watts and an intensity, in this browser's
 // localStorage. Age decides which sessions they can pick and how the cox talks (sessions.js isYoung).
-import { INTENSITY } from './sessions.js';
+import { INTENSITY, isYoung } from './sessions.js';
 
 const STORE = 'white-water.riders';
 const clamp = (v, lo, hi, d) => (Number.isFinite(+v) && v !== '' ? Math.max(lo, Math.min(hi, +v)) : d);
@@ -13,6 +13,11 @@ export function cleanRider(r = {}) {
     age: Math.round(clamp(r.age, 0, 120, 0)), // 0: not given, treated as an adult
     steadyWatts: Math.round(clamp(r.steadyWatts, 20, 600, 150)),
     intensity: Math.round(clamp(r.intensity, INTENSITY.min, INTENSITY.max, 100) / INTENSITY.step) * INTENSITY.step,
+    goal: Math.round(clamp(r.goal, 1, isYoung(+r.age) ? 2 : 7, isYoung(+r.age) ? 1 : 3)), // rows a week to aim at. Under 14 no more than two (sessions.js)
+    maxHr: Math.round(clamp(r.maxHr, 0, 230, 0)), // the most their heart does, if they know it; 0: worked out (zones.js)
+    seenHr: Math.round(clamp(r.seenHr, 0, 230, 0)), // the most it has held here
+    ...(r.plan && typeof r.plan === 'object' ? { plan: r.plan } : {}), // the plan they follow and how far they are (plans.js)
+    ...(r.app && typeof r.app === 'object' ? { app: r.app } : {}), // whatever the app keeps of its own for each rider
   };
 }
 

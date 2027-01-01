@@ -5,7 +5,8 @@
 //             Each sample is the whole picture so far: a field the machine reported earlier stays until it changes.
 //   'stroke'  { t, power, strokeCount, driveTime? } when a stroke (or, on a cross trainer, a stride) starts.
 //
-// and 'state' ('connecting' | 'connected' | 'disconnected') as the link comes and goes.
+// and 'state' ('connecting' | 'connected' | 'reconnecting' | 'disconnected') as the link comes and goes.
+// A machine that measures it also emits 'curve', a list of numbers after each drive: how hard the handle was pulled, from the catch to the finish, in no unit.
 //
 // Normalised sample fields. Units are fixed here so no game needs to know a machine's units; a field the machine
 // does not report is undefined, never 0.

@@ -33,6 +33,13 @@ export class Workout {
     return { lo: Math.round(e.lo * w), hi: e.hi === Infinity ? null : Math.round(e.hi * w), name: e.name };
   }
 
+  // The strokes a minute asked for, as { lo, hi, rate }, or null. One either side is near enough.
+  rateTarget(block = this.block) { return block?.rate ? { lo: block.rate - 1, hi: block.rate + 1, rate: block.rate } : null; }
+
+  // All that is needed to go on with this session another day, and the session again from that.
+  save() { const { blocks, steadyWatts, intensity, trace, acc, index, time, metres } = this; return { blocks, steadyWatts, intensity, trace, acc, index, time, metres }; }
+  static from(saved) { return Object.assign(new Workout([]), structuredClone(saved), { done: saved.index >= saved.blocks.length }); }
+
   // What is left of the block: { time } or { dist }, or null for an open block.
   left(block = this.block) {
     if (!block) return null;

@@ -7,15 +7,19 @@
 // The pyramid is a common shape, chosen here (1-2-3-4-3-2-1 min, 1 min rest).
 //
 // A block: { kind: 'warm' | 'work' | 'rest' | 'cool' | 'free', time?: s, dist?: erg metres, effort?: 'easy' |
-// 'steady' | 'hard' | 'max', label }. A block with neither time nor dist runs until the session is ended.
+// 'steady' | 'firm' | 'hard' | 'max', rate?: strokes a minute, label }. A block with neither time nor dist runs until the session is ended.
 
 export const EFFORTS = {
-  // Power bands as multiples of the rower's own steady watts. Chosen, not sourced: a placeholder until there is a
-  // 2 km test or heart rate to set real training zones from.
-  easy: { lo: 0.6, hi: 0.8, name: 'easy' },
-  steady: { lo: 0.85, hi: 1.0, name: 'steady' },
-  hard: { lo: 1.15, hi: 1.4, name: 'hard' },
-  max: { lo: 1.5, hi: Infinity, name: 'all out' },
+  // Power bands as multiples of the rider's steady watts. They are the rowing world's training bands, which are shares of the power held over 2 km
+  // (UT2 45-60%, UT1 60-70%, AT 70-80%, TR 80-105%, AN above: the Interactive 2000m Programme of Indoor Sports Services, as given by
+  // https://guyru.github.io/calculators/rowing-training-bands-calculator.html; other coaches draw the lines a few per cent higher), with the steady watts
+  // at the top of UT1. A 2 km test sets them (zones.js); until then they are what the rider says.
+  easy: { lo: 0.65, hi: 0.85, name: 'easy', what: 'You could chat all day' },
+  steady: { lo: 0.85, hi: 1.0, name: 'steady', what: 'You could still chat' },
+  firm: { lo: 1.0, hi: 1.15, name: 'firm', what: 'A few words at a time' },
+  hard: { lo: 1.15, hi: 1.5, name: 'hard', what: 'Minutes, not more' },
+  max: { lo: 1.5, hi: Infinity, name: 'all out', what: 'A minute or so' },
+  test: { lo: 1.3, hi: Infinity, name: 'as fast as you can hold' }, // the 2 km test itself: from a little under what it should come to, 1.43
 };
 
 // Young rowers. British Rowing's "How much and how often?" puts rowers aged 11 and over at level 1: skill
@@ -41,7 +45,15 @@ export const SESSIONS = [
     id: `steady-${m}`, group: 'Steady', name: `${m} min`, blurb: `${m} minutes at an easy, conversational effort.`,
     blocks: [work({ time: m * 60, effort: 'steady', label: 'Steady' })], young: m <= 30,
   })),
-  { id: 'dist-2k', group: 'Distance', name: '2 km test', blurb: '2,000 m as fast as you can hold.', blocks: [work({ dist: 2000, effort: 'max', label: '2 km' })] },
+  ...[[18, 20], [20, 20], [20, 30]].map(([rate, m]) => ({
+    id: `rate-${rate}-${m}`, group: 'Stroke rate', name: `${m} min at ${rate}`, blurb: `${m} steady minutes at ${rate} strokes a minute. Long, strong strokes and a slow slide.`,
+    blocks: [work({ time: m * 60, effort: 'steady', rate, label: 'Steady' })], young: m <= 30,
+  })),
+  {
+    id: 'rate-ladder', group: 'Stroke rate', name: 'Rate ladder', blurb: '4 minutes each at 18, 20, 22, 24 and 26 strokes a minute, harder as the rate goes up.',
+    blocks: [[18, 'steady'], [20, 'steady'], [22, 'steady'], [24, 'firm'], [26, 'firm']].map(([rate, effort]) => work({ time: 240, effort, rate, label: `Rate ${rate}` })),
+  },
+  { id: 'dist-2k', group: 'Distance', name: '2 km test', blurb: '2,000 m as fast as you can hold. It sets your steady watts, and every target with them.', blocks: [work({ dist: 2000, effort: 'test', label: '2 km' })] },
   { id: 'dist-5k', group: 'Distance', name: '5 km', blurb: '5,000 m, steady.', blocks: [work({ dist: 5000, effort: 'steady', label: '5 km' })] },
   { id: 'dist-10k', group: 'Distance', name: '10 km', blurb: '10,000 m, steady.', blocks: [work({ dist: 10000, effort: 'steady', label: '10 km' })] },
   {

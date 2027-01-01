@@ -15,6 +15,9 @@
 //          force (2), work per stroke (0.1 J, 2), stroke count (2).
 //   0x0036 additional stroke data, 18 bytes, once a stroke: elapsed (3), stroke power (W, 2), stroke calories
 //          (cal/h, 2), stroke count (2), projected work time (3), distance (3), other (3).
+//   0x003d force curve, newer PM5s only ("PM5v1 does not support this feature"), once a stroke in several messages: a byte with how many messages in all
+//          (high half) and how many points in this one (low half), a sequence number, then the points, 2 bytes each. The document gives no unit for
+//          them, so they are only the curve's shape: its height is the peak force of 0x0035.
 //   0x0034 the status sample rate, written 3 = every 100 ms (the PM's default is 1 = 500 ms).
 // Stroke state (appendix): 0 waiting for the wheel to reach min speed, 1 waiting to accelerate, 2 driving,
 // 3 dwelling after drive, 4 recovery.
@@ -34,6 +37,7 @@ export const PM5 = {
   sampleRate: c2(0x0034),
   strokeData: c2(0x0035),
   additionalStrokeData: c2(0x0036),
+  forceCurve: c2(0x003d),
 };
 export const STROKE_STATE = { waitingMinSpeed: 0, waitingAccelerate: 1, driving: 2, dwelling: 3, recovery: 4 };
 const LBF = 4.4482216; // N per pound-force
@@ -78,6 +82,20 @@ export function parseAdditionalStrokeData(view) {
   return { elapsed: r.u24() * 0.01, power: r.u16(), caloriesPerHour: r.u16(), strokeCount: r.u16() };
 }
 
+// Puts a curve's messages together. add(view) gives the whole curve with its last message, and null until then. One with a message missing is dropped.
+export class CurveParts {
+  constructor() { this.last = -1; this.points = []; this.n = 0; }
+  add(view) {
+    const r = new Reader(view), head = r.u8(), total = head >> 4, words = head & 15, number = r.u8();
+    if (number <= this.last || !this.n) { this.points = []; this.n = 0; }
+    this.last = number; this.n++;
+    for (let i = 0; i < words && r.left >= 2; i++) this.points.push(r.u16());
+    if (this.n < total) return null;
+    const whole = this.points; this.points = []; this.n = 0; this.last = -1;
+    return whole;
+  }
+}
+
 export class Concept2Pm5 extends BleTrainer {
   static id = 'concept2-pm5';
   static label = 'Concept2 PM5';
@@ -97,6 +115,8 @@ export class Concept2Pm5 extends BleTrainer {
     await this.subscribe(PM5.rowing, PM5.additionalStatus, (v) => this.onAdditionalStatus(parseAdditionalStatus(v)));
     await this.subscribe(PM5.rowing, PM5.strokeData, (v) => this.onStrokeData(parseStrokeData(v)));
     await this.subscribe(PM5.rowing, PM5.additionalStrokeData, (v) => this.onAdditionalStrokeData(parseAdditionalStrokeData(v)));
+    const parts = new CurveParts();
+    await this.subscribe(PM5.rowing, PM5.forceCurve, (v) => { const points = parts.add(v); if (points?.length > 2) this.emit('curve', points); });
   }
 
   onGeneralStatus(g) {

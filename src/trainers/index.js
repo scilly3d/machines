@@ -18,6 +18,7 @@ export { Trainer, CadenceStrokes } from './trainer.js';
 export { BleTrainer, uuid } from './ble.js';
 export { adapters, registerAdapter, requestOptions, pickAdapter, connectBluetooth, describeDevice, UnknownDeviceError } from './registry.js';
 export { ConnectPanel } from './connect-panel.js';
+export { trainerCheck } from './trainer-check.js';
 export { driveMachine, addHeartRate } from './machine-bridge.js';
 export { FtmsTrainer, Concept2Pm5, HeartRateMonitor };
 export { SimulatedTrainer } from './adapters/simulated.js';

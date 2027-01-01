@@ -305,3 +305,31 @@ test('The support link opens a prefilled issue form and stays under the length l
   assert.match(new URL(long).searchParams.get('details'), /More raw messages/);
   assert.match(new URL(long).searchParams.get('details'), /Maker: Acme/);
 });
+
+import { CurveParts } from '../src/trainers/adapters/concept2-pm5.js';
+
+test('a force curve comes in several messages and is put together; a broken one is dropped', () => {
+  const part = (total, n, ...points) => bytes((total << 4) | points.length, n, ...points.map(le16)), c = new CurveParts();
+  assert.equal(c.add(part(2, 0, 10, 20, 30)), null);
+  assert.deepEqual(c.add(part(2, 1, 20, 5)), [10, 20, 30, 20, 5]);
+  c.add(part(3, 0, 1, 2)); // the rest of this one never comes
+  assert.equal(c.add(part(2, 0, 7, 8)), null); assert.deepEqual(c.add(part(2, 1, 9)), [7, 8, 9]);
+});
+
+import { BleTrainer } from '../src/trainers/ble.js';
+
+test('a dropped link is taken up again by itself, and let go of when asked', async () => {
+  let tries = 0, set = 0; const heard = {}, server = { connected: true };
+  const device = { name: 'PM5', addEventListener: (k, f) => { heard[k] = f; }, removeEventListener() {}, gatt: { connected: false, connect: async () => { if (++tries > 1 && tries < 4) throw new Error('away'); return server; }, disconnect() {} } };
+  class T extends BleTrainer { static label = 'T'; async setup() { set++; } }
+  const t = new T(device), states = []; t.on('state', (s) => states.push(s.state ?? s)); t.pause = (s) => (s === 15 ? new Promise(() => {}) : Promise.resolve());
+  await t.connect(); heard.gattserverdisconnected(); await new Promise((r) => setTimeout(r, 20));
+  assert.equal(t.state, 'connected'); assert.equal(set, 2); assert.equal(tries, 4); assert.ok(states.includes('reconnecting'));
+  await t.disconnect(); assert.equal(t.state, 'disconnected'); await t.recover(); assert.equal(t.state, 'disconnected'); assert.equal(tries, 4);
+});
+
+import { readings } from '../src/trainers/trainer-check.js';
+
+test('the check names what a machine sends, with its units, and leaves out what it does not', () => {
+  assert.deepEqual(readings({ kind: 'rower', t: 5, power: 181.6, pace: 125.4, strokeRate: 24, heartRate: undefined }, 'measured'), [['Power', '182 W, measured by the monitor'], ['Strokes a minute', '24'], ['Pace', '2:05 /500 m']]);
+});

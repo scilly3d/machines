@@ -5,7 +5,11 @@
 //
 //   const panel = new ConnectPanel({ onTrainer: (t) => driveMachine(t, machine), onPlayWithout: () => {} });
 //   connectButton.onclick = () => panel.open();
+//
+// onHeart(monitor): give this to offer a heart rate belt as well, beside the machine.
 import { connectBluetooth, UnknownDeviceError } from './registry.js';
+import { HeartRateMonitor } from './adapters/heart-rate.js';
+import { trainerCheck } from './trainer-check.js';
 
 const REPO = 'https://github.com/scilly3d/machines';
 const DOCS = `${REPO}/blob/main/docs/trainers.md`;
@@ -72,8 +76,8 @@ export function issueUrl(r) {
 }
 
 export class ConnectPanel {
-  constructor({ onTrainer = () => {}, onPlayWithout = () => {}, withoutText = 'the ROW button rows for you', bluetooth, parent = document.body, connect = connectBluetooth } = {}) {
-    Object.assign(this, { onTrainer, onPlayWithout, withoutText, parent, connect });
+  constructor({ onTrainer = () => {}, onHeart = null, onPlayWithout = () => {}, withoutText = 'the ROW button rows for you', bluetooth, parent = document.body, connect = connectBluetooth } = {}) {
+    Object.assign(this, { onTrainer, onHeart, onPlayWithout, withoutText, parent, connect });
     this.bluetooth = bluetooth ?? globalThis.navigator?.bluetooth;
     if (!document.getElementById('tp-style')) {
       const st = document.createElement('style');
@@ -90,11 +94,13 @@ export class ConnectPanel {
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
     this.parent.appendChild(this.root);
-    if (!this.bluetooth) this.show('noBluetooth');
+    if (this.trainer && this.trainer.state !== 'disconnected') this.show('have', this.trainer);
+    else if (!this.bluetooth) this.show('noBluetooth');
     else this.show('start');
   }
 
   close() {
+    this.stopCheck?.(); this.stopCheck = null;
     this.root?.remove();
     this.root = null;
     clearTimeout(this.checkTimer);
@@ -102,6 +108,7 @@ export class ConnectPanel {
 
   // Draw one step. buttons: [label, action, main?]
   render(title, body, buttons) {
+    this.stopCheck?.(); this.stopCheck = null;
     this.root.innerHTML = `<div class="tp-card"><h2>${esc(title)}</h2>${body}<div class="tp-btns"></div></div>`;
     const box = this.root.querySelector('.tp-btns');
     for (const [label, action, main] of buttons) {
@@ -122,7 +129,18 @@ export class ConnectPanel {
       case 'start':
         return this.render('Connect your machine',
           '<p>Wake your rower, cross trainer or bike so its Bluetooth is on, then pick it from the list.</p>',
-          [['Connect', () => this.tryConnect(false), true], without]);
+          [['Connect', () => this.tryConnect(false), true], ...this.belt(), without]);
+      case 'have': // opened again with a machine on the line
+        return this.render('Your machine', `<p>${esc(data.name)}${data.name === data.constructor.label ? '' : ` (${esc(data.constructor.label)})`} is ${data.state === 'reconnecting' ? 'out of reach. It is being tried again' : 'connected'}.</p>`,
+          [['Go', () => this.close(), true], ['Check what it sends', () => this.show('check', data)], ...(data.latest.heartRate === undefined ? this.belt() : []), ...(this.bluetooth ? [['Connect another machine', () => this.tryConnect(false)]] : []), ['Disconnect', async () => { this.trainer = null; await data.disconnect(); this.close(); }]]);
+      case 'check':
+        this.render('What it sends', '<div class="tp-check"></div>', [['Done', () => this.close(), true]]);
+        this.stopCheck = trainerCheck(this.root.querySelector('.tp-check'), data);
+        return;
+      case 'beltOn':
+        return this.render('Heart rate connected', `<p>${esc(data.name)} is sending your heart rate.</p>`, [['Connect your machine', () => this.tryConnect(false)], ['Done', () => this.close(), true]]);
+      case 'beltOff':
+        return this.render("The belt didn't connect", `<p>${esc(data)}</p><p class="tp-fine">Put it on first, with its pads damp: most only wake on skin. If it is paired with the rower's own monitor, its heart rate comes through that.</p>`, [['Try again', this.tryBelt, true], ['Back', () => this.show('start')]]);
       case 'noBluetooth':
         return this.render("This browser can't reach your machine",
           `<p>Machines connect over Bluetooth, which needs Chrome (on Android or a computer) and a secure page (https).</p><p>You can still play: ${esc(this.withoutText)}.</p>`,
@@ -153,6 +171,16 @@ export class ConnectPanel {
     }
   }
 
+  belt() { return this.onHeart ? [['Connect a heart rate belt', this.tryBelt]] : []; }
+  tryBelt = async () => {
+    this.show('connecting');
+    try {
+      const belt = await this.connect({ list: [HeartRateMonitor], bluetooth: this.bluetooth });
+      this.onHeart(belt);
+      this.show('beltOn', belt);
+    } catch (e) { if (e?.name === 'NotFoundError') this.show('start'); else this.show('beltOff', e?.message ?? String(e)); }
+  };
+
   async tryConnect(all) {
     this.show('connecting');
     try {
@@ -168,9 +196,12 @@ export class ConnectPanel {
 
   // Connected: hand the trainer to the game, then watch a few seconds of data and say what's missing.
   connected(trainer) {
+    if (this.onHeart && trainer instanceof HeartRateMonitor) { this.onHeart(trainer); this.show('beltOn', trainer); return; } // picked from the machines' list
+    if (this.trainer && this.trainer !== trainer) this.trainer.disconnect(); // one at a time
+    this.trainer = trainer;
     this.onTrainer(trainer);
     const head = `<p>${esc(trainer.name)} (${esc(trainer.constructor.label)}) is connected.</p>`;
-    const draw = (note) => this.render('Connected', `${head}${note}`, [['Go', () => this.close(), true]]);
+    const draw = (note) => this.render('Connected', `${head}${note}`, [['Go', () => this.close(), true], ['Check what it sends', () => { off(); clearTimeout(this.checkTimer); this.show('check', trainer); }], ...(trainer.latest.heartRate === undefined ? this.belt() : [])]);
     draw('<p class="tp-fine">Give it a few strokes so we can check what it sends.</p>');
     let strokes = 0;
     const off = trainer.on('stroke', () => { strokes++; if (strokes === 3) check(); });
@@ -188,7 +219,7 @@ export class ConnectPanel {
     if (!strokes) out.push("We haven't seen a stroke yet. If you're moving, the machine may not be sending to us: try reconnecting.");
     else {
       if (!(s.power > 0)) out.push("It doesn't report power, so the game uses your stroke rate and a standard stroke instead.");
-      if (s.heartRate === undefined) out.push("No heart rate: pair a strap in a fitness app's place if you'd like one shown.");
+      if (s.heartRate === undefined) out.push("No heart rate: connect a belt if you'd like it shown.");
     }
     return out.length ? `<ul>${out.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p>Everything the game uses is coming through.</p>';
   }

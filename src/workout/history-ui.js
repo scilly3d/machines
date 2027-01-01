@@ -28,7 +28,8 @@ export function weekHtml(entries, rider, now = Date.now()) {
 }
 
 // el: the card. log: a Log. riders: from loadRiders(); save(riders) keeps them. more: tabs of the app's own, [{ id, name, html(rider, entries), click?(button, rider) }].
-export function historyPage(el, { log, riders, save, more = [] }) {
+// profiles: who rows is picked elsewhere (profiles-ui.js), so only the one it is opened for is shown.
+export function historyPage(el, { log, riders, save, more = [], profiles = false }) {
   let onClose = () => {}, rider = null, entries = [], tab = 'week', shown = null, sure = false;
   el.classList.add('history');
   const young = () => isYoung(rider.age);
@@ -80,7 +81,7 @@ export function historyPage(el, { log, riders, save, more = [] }) {
   const draw = () => {
     const own = more.find((m) => m.id === tab);
     el.innerHTML = `<div class="tag"><div class="top"><button type="button" class="close">Back</button><h1>${esc(rider.name)}</h1></div>
-      ${riders.list.length > 1 ? `<div class="chips">${riders.list.map((r) => `<button type="button" data-rider="${r.id}" aria-pressed="${r === rider}">${esc(r.name)}</button>`).join('')}</div>` : ''}
+      ${riders.list.length > 1 && !profiles ? `<div class="chips">${riders.list.map((r) => `<button type="button" data-rider="${r.id}" aria-pressed="${r === rider}">${esc(r.name)}</button>`).join('')}</div>` : ''}
       <div class="tabs">${tabs().map(([id, name]) => `<button type="button" data-tab="${id}" aria-pressed="${id === tab && !shown}">${name}</button>`).join('')}</div>
       <div class="page">${shown ? '' : own ? own.html(rider, entries) : pages[tab]()}</div></div>`;
     if (shown) drawOne(el.querySelector('.page'));

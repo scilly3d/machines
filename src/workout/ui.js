@@ -19,11 +19,12 @@ const STORE = 'white-water.session';
 // { session, warmup, rider, young }, and saves the riders. riders: from loadRiders(); save(riders) keeps them.
 // startable(ok): told whether the session picked can be rowed (a custom one may break the rider's limits).
 // given: { session, warmup } from the address, in place of what was picked last.
+// profiles: the people are picked and changed on a page of their own (profiles-ui.js), so the menu has only the rider's intensity. Then the list may be empty until somebody is there.
 // onRider(rider): told who is rowing, at once and whenever that or anything about them changes.
-export function sessionMenu(el, riders, save, startable = () => {}, given = null, onRider = () => {}) {
+export function sessionMenu(el, riders, save, startable = () => {}, given = null, onRider = () => {}, { profiles = false } = {}) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { saved = {}; }
-  let rider = riders.list.find((r) => r.id === riders.last) ?? riders.list[0];
+  let rider = riders.list.find((r) => r.id === riders.last) ?? riders.list[0] ?? cleanRider();
   let picked = null, offered = null; // offered: a session that is not on the menu, picked for the rider by pick()
   const customs = loadCustoms();
   if (given) {
@@ -51,6 +52,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
   const name = $('#opt-name'), age = $('#opt-age'), watts = $('#opt-watts'), int = $('#opt-int'), intV = $('#opt-int-v');
   const edit = $('.custom-edit');
   const warm = $('#opt-warm'), voice = $('#opt-voice'), blurb = $('.blurb'), hint = $('.about-rider'), sess = $('.sessions'), chips = $('.riders');
+  if (profiles) for (const x of [chips, $('h2'), $('.people'), name.parentElement, age.parentElement, watts.parentElement]) x.style.display = 'none';
   warm.checked = saved.warmup ?? true;
   voice.checked = saved.voice ?? true;
 
@@ -74,7 +76,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
     warm.disabled = picked.warmable === false;
     hint.textContent = isYoung(rider.age)
       ? `Under ${YOUNG_UNDER}: rowing for fun and skill. Free rows and steady rows up to 30 minutes, no tests or all-out intervals, and no more than two rowing sessions a week (British Rowing's advice from age 11).`
-      : 'Not sure of your steady watts? Row 10 minutes at a pace you could chat at and use the average. Steady rows raise it for you when you beat it, and a 2 km test sets it for good.';
+      : profiles ? '' : 'Not sure of your steady watts? Row 10 minutes at a pace you could chat at and use the average. Steady rows raise it for you when you beat it, and a 2 km test sets it for good.';
   };
   const drawRider = () => {
     name.value = rider.name; age.value = rider.age || ''; watts.value = rider.steadyWatts; int.value = rider.intensity;
@@ -84,8 +86,9 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
   };
   const commit = () => {
     const i = riders.list.indexOf(rider);
-    rider = riders.list[i] = cleanRider({ ...rider, name: name.value, age: age.value, steadyWatts: watts.value, intensity: int.value });
-    riders.last = rider.id;
+    rider = cleanRider({ ...rider, name: name.value, age: age.value, steadyWatts: watts.value, intensity: int.value });
+    if (i < 0) return; // nobody yet
+    riders.list[i] = rider; riders.last = rider.id;
     intV.textContent = `${rider.intensity}%`;
     save(riders);
     editing = null; // the age may change what the editor offers
@@ -170,7 +173,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
     get rider() { return rider; },
     get picked() { return picked; },
     // The numbers were changed elsewhere (the history page, the end of a session): show them.
-    refresh() { rider = riders.list.find((r) => r.id === rider.id) ?? riders.list[0]; drawRider(); },
+    refresh() { rider = riders.list.find((r) => r.id === rider.id) ?? riders.list[0] ?? cleanRider(); drawRider(); },
     setRider(id) { rider = riders.list.find((r) => r.id === id) ?? rider; riders.last = rider.id; save(riders); drawRider(); },
     // Pick a session for the rider: one of the menu's by its id, or any other (plans.js sessionOf).
     pick(session) { if (!listFor().some((x) => x.id === session.id)) offered = session; picked = { id: session.id }; drawSessions(); },

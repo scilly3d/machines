@@ -7,7 +7,7 @@
 //   connectButton.onclick = () => panel.open();
 import { connectBluetooth, UnknownDeviceError } from './registry.js';
 
-const REPO = 'https://github.com/andymantell/exercise-machine-games';
+const REPO = 'https://github.com/scilly3d/machines';
 const DOCS = `${REPO}/blob/main/docs/trainers.md`;
 // GitHub opens a new issue prefilled from the URL: an issue form (.github/ISSUE_TEMPLATE/machine-support.yml, which
 // also adds its label) with its fields filled by id. No API and no token: the player signs in to GitHub and submits.

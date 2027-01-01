@@ -1,0 +1,16 @@
+{
+  "name": "@scilly3d/machines",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Rowers, cross trainers and bikes over Bluetooth in the browser, and the sessions to do on them.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}

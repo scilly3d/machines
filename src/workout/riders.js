@@ -1,4 +1,5 @@
-// Riders: who is rowing. Each keeps a name, an age, their steady watts and an intensity, in this browser's
+// Riders: the people who share a machine, one rowing at a time. They are not called rowers by default, as that is also the machine's name.
+// Each keeps a name, an age, their steady watts and an intensity, in this browser's
 // localStorage. Age decides which sessions they can pick and how the cox talks (sessions.js isYoung).
 import { INTENSITY } from './sessions.js';
 
@@ -8,7 +9,7 @@ const clamp = (v, lo, hi, d) => (Number.isFinite(+v) && v !== '' ? Math.max(lo, 
 export function cleanRider(r = {}) {
   return {
     id: r.id || Math.random().toString(36).slice(2, 10),
-    name: String(r.name ?? 'Rower').slice(0, 24) || 'Rower',
+    name: String(r.name ?? 'Person').slice(0, 24).replace(/^Rower (\d+)$/, 'Person $1') || 'Person',
     age: Math.round(clamp(r.age, 0, 120, 0)), // 0: not given, treated as an adult
     steadyWatts: Math.round(clamp(r.steadyWatts, 20, 600, 150)),
     intensity: Math.round(clamp(r.intensity, INTENSITY.min, INTENSITY.max, 100) / INTENSITY.step) * INTENSITY.step,
@@ -19,7 +20,7 @@ export function loadRiders(storage = globalThis.localStorage) {
   let d = {};
   try { d = JSON.parse(storage?.getItem(STORE) || '{}'); } catch { d = {}; }
   const list = (Array.isArray(d.list) ? d.list : []).map(cleanRider);
-  if (!list.length) list.push(cleanRider({ name: 'Rower 1' }));
+  if (!list.length) list.push(cleanRider({ name: 'Person 1' }));
   return { list, last: list.some((r) => r.id === d.last) ? d.last : list[0].id };
 }
 

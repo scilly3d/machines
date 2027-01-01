@@ -29,14 +29,14 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
     const rows = customFrom(given.session);
     if (rows) { let c = customs.find((x) => customWord(x) === given.session); if (!c) customs.push(c = cleanCustom({ rows })); saved.id = c.id; }
   }
-  el.innerHTML = `<h2>Who's rowing</h2><div class="chips riders"></div>
+  el.innerHTML = `<h2>Whose turn is it?</h2><p class="hint people">One person rows at a time. Add everyone who shares this machine, and each keeps their own targets.</p><div class="chips riders"></div>
     <div class="opts rider">
       <label>Name <input type="text" id="opt-name" maxlength="24"></label>
       <label>Age <input type="number" id="opt-age" min="0" max="120" placeholder="adult"></label>
       <label>Steady watts <input type="number" id="opt-watts" min="20" max="600" step="5"></label>
       <label>Intensity <input type="range" id="opt-int" min="${INTENSITY.min}" max="${INTENSITY.max}" step="${INTENSITY.step}"> <b id="opt-int-v"></b></label>
     </div>
-    <p class="hint"></p>
+    <p class="hint about-rider"></p>
     <div class="sessions"></div>
     <p class="blurb"></p>
     <div class="custom-edit" hidden></div>
@@ -47,13 +47,13 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
   const $ = (q) => el.querySelector(q);
   const name = $('#opt-name'), age = $('#opt-age'), watts = $('#opt-watts'), int = $('#opt-int'), intV = $('#opt-int-v');
   const edit = $('.custom-edit');
-  const warm = $('#opt-warm'), voice = $('#opt-voice'), blurb = $('.blurb'), hint = $('.hint'), sess = $('.sessions'), chips = $('.riders');
+  const warm = $('#opt-warm'), voice = $('#opt-voice'), blurb = $('.blurb'), hint = $('.about-rider'), sess = $('.sessions'), chips = $('.riders');
   warm.checked = saved.warmup ?? true;
   voice.checked = saved.voice ?? true;
 
   const drawRiders = () => {
     chips.innerHTML = riders.list.map((r) => `<button type="button" data-rider="${r.id}" aria-pressed="${r.id === rider.id}">${esc(r.name)}</button>`).join('') +
-      '<button type="button" data-rider="+">+ Add</button>' +
+      '<button type="button" data-rider="+">+ Add a person</button>' +
       (riders.list.length > 1 ? '<button type="button" data-rider="-" class="del">Remove</button>' : '');
   };
   // The sessions this rider can pick: the ready-made ones, then the customs their age allows.
@@ -93,7 +93,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
   el.addEventListener('click', (e) => {
     const r = e.target.closest('[data-rider]');
     if (r) {
-      if (r.dataset.rider === '+') { rider = cleanRider({ name: `Rower ${riders.list.length + 1}` }); riders.list.push(rider); }
+      if (r.dataset.rider === '+') { rider = cleanRider({ name: `Person ${riders.list.length + 1}` }); riders.list.push(rider); }
       else if (r.dataset.rider === '-') { riders.list = riders.list.filter((x) => x !== rider); rider = riders.list[0]; }
       else rider = riders.list.find((x) => x.id === r.dataset.rider);
       riders.last = rider.id; save(riders); drawRider();

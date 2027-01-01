@@ -291,7 +291,7 @@ test('The support link opens a prefilled issue form and stays under the length l
     services: [{ uuid: 'abcd0000-0000-1000-8000-00805f9b34fb', characteristics: [{ uuid: 'abcd0001-0000-1000-8000-00805f9b34fb', properties: ['notify'] }] }],
     samples: { 'abcd0001-0000-1000-8000-00805f9b34fb': ['01 ff', '02 ff'] } };
   const u = new URL(issueUrl(r));
-  assert.equal(u.origin + u.pathname, 'https://github.com/andymantell/exercise-machine-games/issues/new');
+  assert.equal(u.origin + u.pathname, 'https://github.com/scilly3d/machines/issues/new');
   assert.equal(u.searchParams.get('template'), 'machine-support.yml');
   assert.equal(u.searchParams.get('title'), 'Support for Acme X9');
   assert.equal(u.searchParams.get('machine'), 'Acme X9');

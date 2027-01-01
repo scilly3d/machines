@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanCustom, customBlocks, customProblem, customSession, loadCustoms, parseTime, saveCustoms } from '../src/workout/custom.js';
+import { cleanCustom, customBlocks, customFrom, customProblem, customSession, customWord, loadCustoms, parseTime, saveCustoms } from '../src/workout/custom.js';
 import { Workout, ergSpeed } from '../src/workout/engine.js';
 import { planOf } from '../src/workout/sessions.js';
 
@@ -54,4 +54,10 @@ test('customs are kept between visits', () => {
   const c = cleanCustom({ rows: [{ reps: 5, amount: 180 }] });
   saveCustoms([c], store);
   assert.deepEqual(loadCustoms(store), [c]);
+});
+
+test('a session of your own goes into an address and comes back', () => {
+  const c = cleanCustom({ rows: [{ reps: 4, amount: 240, effort: 'hard', rest: 120 }, { reps: 1, by: 'dist', amount: 500, effort: 'steady', rest: 0 }] });
+  assert.deepEqual(cleanCustom({ rows: customFrom(customWord(c)) }).rows, c.rows);
+  assert.equal(customFrom('just-row'), null); assert.equal(customFrom(null), null);
 });

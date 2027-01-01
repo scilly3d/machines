@@ -78,7 +78,7 @@ beats the generic FTMS one (10), and a machine that also offers heart rate is st
 ## Writing an adapter
 
 **If the machine speaks FTMS** (most rowers, cross trainers and bikes sold with "works with Kinomap / Zwift"
-do), it may need no adapter at all: try it on `trainers.html` first. If something is off, subclass
+do), it may need no adapter at all: try it on the trainer check first. If something is off, subclass
 `FtmsTrainer` and override only what differs:
 
 ```js
@@ -98,7 +98,7 @@ export class AcmeX9 extends FtmsTrainer {
 ```
 
 then register it in `src/trainers/index.js` (`registerAdapter(AcmeX9)`) and add a test with bytes captured
-from the machine (the raw log on `trainers.html` gives them).
+from the machine (the raw log on the trainer check gives them).
 
 **If the machine has its own protocol**, extend `BleTrainer` (`src/trainers/ble.js`): declare
 `static bluetooth` (the chooser filter and the services you'll read), `static score`, and `setup()`, which
@@ -129,16 +129,16 @@ implement `connect()` and `disconnect()`, then `publish` and `strokeStarted` the
 - **Not yet tried on real hardware.** The tests (`test/trainers.test.js`) check every parser against byte
   layouts written out from these documents and run a whole connect through a fake Web Bluetooth device. The
   first real PM5 and the Adidas X-21FD are the next check. I haven't confirmed whether the X-21FD speaks FTMS;
-  `trainers.html` will show it.
+  the trainer check will show it.
 
 ## Trying a machine on the phone
 
-Open `trainers.html` (from `npm run dev`), tap **Connect a machine**, pick it, and watch the numbers and the
+Open the trainer check (from `npm run dev`), tap **Connect a machine**, pick it, and watch the numbers and the
 stroke light. **Show every Bluetooth device** lists everything nearby, for a machine no adapter knows yet
 (Chrome only lets a page read the services the adapters ask for, so an unknown machine's own services may
 not show; the error names those it can see).
 
 Web Bluetooth needs Chrome and a secure page: https, or `localhost`. The dev server on the network is plain
-http, so either open it on the phone through `adb reverse tcp:5173 tcp:5173` and `http://localhost:5173/trainers.html`,
+http, so either open it on the phone through `adb reverse tcp:5173 tcp:5173` and `http://localhost:5173/`,
 or add the computer's address in the phone's `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
 (the Chromium security page documents that flag), or serve it over https.

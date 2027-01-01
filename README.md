@@ -2,7 +2,8 @@
 
 Connects exercise machines to a web page over Bluetooth, and runs training sessions on them. Used by [Scilly Gigs](https://github.com/scilly3d/row). It uses no other repository and no library.
 
-The trainer check at <https://scilly3d.github.io/machines/> connects to a machine and shows what it sends. It needs a browser with Web Bluetooth, such as Chrome or Edge.
+The Connect panel finds a machine and can show what it sends ("Check what it sends"). It needs a browser with Web Bluetooth, such as Chrome or Edge.
+<https://scilly3d.github.io/machines/> is the same check on a page of its own, for working on an adapter.
 
 ## Machines
 
@@ -19,7 +20,7 @@ The trainer check at <https://scilly3d.github.io/machines/> connects to a machin
 
 ```bash
 npm install
-npm run dev      # the trainer check, at http://localhost:5173
+npm run dev      # the check, at http://localhost:5173
 npm test
 ```
 
@@ -31,7 +32,7 @@ import { Workout } from '@scilly3d/machines/src/workout/engine.js';
 | Folder | What | Read |
 |---|---|---|
 | `src/trainers/` | an adapter for each kind of machine, and the Connect panel; a page sees only power, rate, distance and strokes | [trainers.md](docs/trainers.md) |
-| `src/workout/` | sessions by time, distance and intervals, riders, the rules for under-14s, and the spoken guide | [workouts.md](docs/plans/workouts.md) |
+| `src/workout/` | sessions by time, distance, intervals and stroke rate; riders and the rules for under-14s; the spoken guide; the log of every row, with bests, zones, plans, stickers and files for Strava | [workouts.md](docs/plans/workouts.md) |
 
 Every pull request is tested. A merge to main gets a version (`v1`, `v2` ...), which row takes up by itself.
 

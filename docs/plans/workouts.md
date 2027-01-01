@@ -100,9 +100,20 @@ workouts; rows run in order and there is no rest after the last piece. Up to 8 r
 in all (chosen). They are kept on the phone and shared by the riders. Under 14 the editor offers only easy and
 steady, timed pieces, 30 minutes in all at most; a custom that breaks that shows why and cannot be put in.
 
-## Next, proposed
+## Built (sixth step): a trainer that remembers
 
-1. Possibly holes (ledges with no tongue) in all-out pieces, if the hard rapids do not ask enough.
-2. Real zones from a 2 km test result or heart rate (the trainers layer already reads heart rate monitors).
-3. History of sessions on the device, per rider; with it, stickers for turning up and rest days for under 14s
-   (cycle-trainer-xbox's rewards) and a nudge past two rowing sessions a week.
+Everything here is kept in the browser on that device and sent nowhere. What is chosen and not sourced says so in the code.
+
+- **The log** (`log.js`): every row of a minute or more, per rider, in IndexedDB: an entry, a trace second by second, and each stroke. A copy is written every few seconds
+  while rowing, so that one cut short can be gone on with. Rows without a machine are kept, but count towards nothing.
+- **The history page** (`history-ui.js`, `charts.js`, `history.css`): weeks against a goal, every row with its charts, bests, zones or stickers, and plans. `today-ui.js` is its short form for a start screen.
+- **Bests** (`bests.js`): fastest 500 m, 2 km and 5 km anywhere in a row, furthest in 30 minutes, longest, and races. Worked out from the log each time.
+- **Zones** (`zones.js`): a finished 2 km test sets the steady watts to 70% of its average, and the bands follow (easy, steady, firm, hard, all out: shares of 2 km power, sources in `sessions.js`).
+  Heart zones are shares of the most the heart does: typed, or from age, or the highest seen.
+- **Stroke rate** targets on a block, called by the cox; the **stroke coach** (`stroke.js`): drive length, drive against recovery, and the shape of the pull where the monitor sends it.
+- **What to row today** (`suggest.js`), **plans** of six to eight weeks (`plans.js`) and **today's row** (`daily.js`), fifteen minutes that are the same for everyone that day. No coach has checked them.
+- "Too easy or too hard?" after a row moves the rider's intensity by 5%.
+- **Under 14**: stickers for turning up and for resting, never for power (`stickers.js`); no zones, plans, rate calls or power bests; rest is suggested after two rows in a week.
+- **A file** of a row (`fit.js`) for Strava, Garmin Connect and the like, uploaded by hand. Read back without errors by Garmin's own FIT SDK (2027-01-01).
+
+Not tried yet on a real PM5: the pull's shape (only the PM5s with the newer Bluetooth send it), and taking up a dropped link again.

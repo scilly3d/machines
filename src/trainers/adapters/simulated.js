@@ -44,6 +44,12 @@ export class SimulatedTrainer extends Trainer {
       this.strokeStarted({ driveTime: this.driveTime });
     }
     const phase = this.rate > 0 && this.lastStrokeAt !== undefined ? (t - this.lastStrokeAt < this.driveTime ? 'drive' : 'recovery') : 'idle';
+    if (phase === 'recovery' && this.curved !== this.count) { // the drive is done: what a PM5 says of it
+      this.curved = this.count;
+      const k = 1 + 0.06 * Math.sin(this.count * 1.7);
+      this.publish({ driveLength: 1.35 * k, driveTime: this.driveTime, recoveryTime: 60 / this.rate - this.driveTime, peakForce: this.power * 3.2 * k });
+      this.emit('curve', Array.from({ length: 30 }, (_, i) => Math.round(100 * k * Math.sin(Math.PI * ((i + 0.5) / 30) ** 0.85))));
+    }
     this.publish({ speed, distance: this.distance, elapsed: t - this.start, pace: speed > 0 ? 500 / speed : undefined, strokePhase: phase, strokeRate: this.rate, cadence: this.rate });
   }
 }

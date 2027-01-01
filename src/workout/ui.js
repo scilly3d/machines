@@ -1,7 +1,8 @@
 // The session menu (on the intro card), the panel for the block being rowed, and the summary at the end.
 import { EFFORTS, INTENSITY, YOUNG_UNDER, isYoung, sessionsFor } from './sessions.js';
+import { sessionOf } from './plans.js';
 import { cleanRider } from './riders.js';
-import { LIMITS, YOUNG_EFFORTS, cleanCustom, cleanRow, customProblem, customFrom, customSession, customWord, loadCustoms, parseTime, saveCustoms, showTime } from './custom.js';
+import { LIMITS, PICKABLE, YOUNG_EFFORTS, cleanCustom, cleanRow, customProblem, customFrom, customSession, customWord, loadCustoms, parseTime, saveCustoms, showTime } from './custom.js';
 
 const fmtTime = (s) => {
   s = Math.max(0, Math.round(s));
@@ -18,15 +19,17 @@ const STORE = 'white-water.session';
 // { session, warmup, rider, young }, and saves the riders. riders: from loadRiders(); save(riders) keeps them.
 // startable(ok): told whether the session picked can be rowed (a custom one may break the rider's limits).
 // given: { session, warmup } from the address, in place of what was picked last.
-export function sessionMenu(el, riders, save, startable = () => {}, given = null) {
+// onRider(rider): told who is rowing, at once and whenever that or anything about them changes.
+export function sessionMenu(el, riders, save, startable = () => {}, given = null, onRider = () => {}) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { saved = {}; }
   let rider = riders.list.find((r) => r.id === riders.last) ?? riders.list[0];
-  let picked = null;
+  let picked = null, offered = null; // offered: a session that is not on the menu, picked for the rider by pick()
   const customs = loadCustoms();
   if (given) {
     saved = { ...saved, id: given.session, warmup: given.warmup };
     const rows = customFrom(given.session);
+    const other = !rows && sessionOf(given.session, isYoung(rider.age)); if (other && !sessionsFor(rider.age).some((x) => x.id === other.id)) offered = other;
     if (rows) { let c = customs.find((x) => customWord(x) === given.session); if (!c) customs.push(c = cleanCustom({ rows })); saved.id = c.id; }
   }
   el.innerHTML = `<h2>Whose turn is it?</h2><p class="hint people">One person rows at a time. Add everyone who shares this machine, and each keeps their own targets.</p><div class="chips riders"></div>
@@ -57,7 +60,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
       (riders.list.length > 1 ? '<button type="button" data-rider="-" class="del">Remove</button>' : '');
   };
   // The sessions this rider can pick: the ready-made ones, then the customs their age allows.
-  const listFor = () => [...sessionsFor(rider.age), ...customs.map(customSession).filter((x) => !isYoung(rider.age) || x.young || x.id === picked?.id)];
+  const listFor = () => [...(offered && (offered.young || !isYoung(rider.age)) ? [offered] : []), ...sessionsFor(rider.age), ...customs.map(customSession).filter((x) => !isYoung(rider.age) || x.young || x.id === picked?.id)];
   const drawSessions = () => {
     const list = listFor();
     const want = picked?.id ?? saved.id;
@@ -71,13 +74,13 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
     warm.disabled = picked.warmable === false;
     hint.textContent = isYoung(rider.age)
       ? `Under ${YOUNG_UNDER}: rowing for fun and skill. Free rows and steady rows up to 30 minutes, no tests or all-out intervals, and no more than two rowing sessions a week (British Rowing's advice from age 11).`
-      : 'Not sure of your steady watts? Row 10 minutes at a pace you could chat at and use the average. Steady rows raise it for you when you beat it.';
+      : 'Not sure of your steady watts? Row 10 minutes at a pace you could chat at and use the average. Steady rows raise it for you when you beat it, and a 2 km test sets it for good.';
   };
   const drawRider = () => {
     name.value = rider.name; age.value = rider.age || ''; watts.value = rider.steadyWatts; int.value = rider.intensity;
     intV.textContent = `${rider.intensity}%`;
     editing = null;
-    drawRiders(); drawSessions();
+    drawRiders(); drawSessions(); onRider(rider);
   };
   const commit = () => {
     const i = riders.list.indexOf(rider);
@@ -86,7 +89,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
     intV.textContent = `${rider.intensity}%`;
     save(riders);
     editing = null; // the age may change what the editor offers
-    drawRiders(); drawSessions();
+    drawRiders(); drawSessions(); onRider(rider);
   };
   for (const f of [name, age, watts]) f.addEventListener('change', commit);
   int.addEventListener('input', commit);
@@ -113,7 +116,7 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
 
   // The editor for the custom session picked: one line per row of reps.
   let editing = null; // the custom whose editor is drawn, so typing does not redraw it
-  const efforts = () => (isYoung(rider.age) ? YOUNG_EFFORTS : Object.keys(EFFORTS));
+  const efforts = () => (isYoung(rider.age) ? YOUNG_EFFORTS : PICKABLE);
   function drawEditor() {
     const c = picked.custom;
     edit.hidden = !c;
@@ -127,7 +130,8 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
         <label><input type="number" data-f="reps" min="1" max="${LIMITS.reps}" value="${r.reps}"> ×</label>
         <input type="text" data-f="amount" inputmode="decimal" value="${r.by === 'dist' ? r.amount : showTime(r.amount)}">
         <select data-f="by">${(young && r.by === 'time' ? ['time'] : ['time', 'dist']).map((b) => `<option value="${b}"${r.by === b ? ' selected' : ''}>${b === 'time' ? 'min' : 'm'}</option>`).join('')}</select>
-        <select data-f="effort">${Object.keys(EFFORTS).filter((k) => efforts().includes(k) || k === r.effort).map((k) => `<option value="${k}"${r.effort === k ? ' selected' : ''}>${EFFORTS[k].name}</option>`).join('')}</select>
+        <select data-f="effort">${PICKABLE.filter((k) => efforts().includes(k) || k === r.effort).map((k) => `<option value="${k}"${r.effort === k ? ' selected' : ''}>${EFFORTS[k].name}</option>`).join('')}</select>
+        <label>at <input type="number" data-f="rate" min="${LIMITS.rate[0]}" max="${LIMITS.rate[1]}" value="${r.rate ?? ''}" placeholder="any"> strokes/min</label>
         <label>rest <input type="text" data-f="rest" inputmode="decimal" value="${showTime(r.rest)}"></label>
         ${c.rows.length > 1 ? '<button type="button" data-act="del-row" class="del">×</button>' : ''}
       </div>`).join('')}</div>
@@ -144,10 +148,11 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
     if (f === 'amount') r.amount = r.by === 'dist' ? +v : parseTime(v) ?? r.amount;
     else if (f === 'rest') r.rest = parseTime(v) ?? r.rest;
     else if (f === 'by') { r.by = v; r.amount = v === 'dist' ? 500 : 240; }
+    else if (f === 'rate' && !(+v > 0)) delete r.rate;
     else r[f] = v;
     c.rows[+row.dataset.row] = cleanRow(r);
     saveCustoms(customs);
-    if (f === 'by' || f === 'amount' || f === 'rest') editing = null; // show the cleaned value
+    if (['by', 'amount', 'rest', 'rate'].includes(f)) editing = null; // show the cleaned value
     drawSessions();
   });
   edit.addEventListener('click', (e) => {
@@ -162,6 +167,13 @@ export function sessionMenu(el, riders, save, startable = () => {}, given = null
   });
   drawRider();
   return {
+    get rider() { return rider; },
+    get picked() { return picked; },
+    // The numbers were changed elsewhere (the history page, the end of a session): show them.
+    refresh() { rider = riders.list.find((r) => r.id === rider.id) ?? riders.list[0]; drawRider(); },
+    setRider(id) { rider = riders.list.find((r) => r.id === id) ?? rider; riders.last = rider.id; save(riders); drawRider(); },
+    // Pick a session for the rider: one of the menu's by its id, or any other (plans.js sessionOf).
+    pick(session) { if (!listFor().some((x) => x.id === session.id)) offered = session; picked = { id: session.id }; drawSessions(); },
     // The session picked, as switches for the address. Who is rowing stays on their own machine.
     address: () => ({ session: picked.custom ? customWord(picked.custom) : picked.id, ...(warm.checked ? {} : { nowarm: 1 }) }),
     choice() {
@@ -181,7 +193,8 @@ export function sessionPanel(el, onSkip) {
   skip.addEventListener('click', onSkip);
   return {
     // setting: the machine's fan or resistance setting now, as text ('' when it reports none).
-    update(w, watts, setting = '') {
+    // spm: strokes a minute now, for a block that asks for a rate.
+    update(w, watts, setting = '', spm = 0) {
       mach.textContent = setting;
       const b = w.block;
       el.hidden = !b;
@@ -201,6 +214,8 @@ export function sessionPanel(el, onSkip) {
         tgt.className = 'tgt';
         tgt.textContent = b.kind === 'rest' ? 'Ease off' : '';
       }
+      const r = w.rateTarget();
+      if (r) tgt.insertAdjacentHTML('beforeend', `<div class="${spm < r.lo ? 'low' : spm > r.hi ? 'high' : 'ok'}">rate ${r.rate} <b>${spm || '–'}</b></div>`);
       const nx = w.next;
       next.textContent = nx ? `Next: ${nx.label}${nx.time ? ` ${fmtTime(nx.time)}` : nx.dist ? ` ${nx.dist} m` : ''}` : '';
       skip.hidden = !(b.kind === 'warm' || b.kind === 'cool');

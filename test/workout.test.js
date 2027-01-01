@@ -46,7 +46,7 @@ test('whole sessions finish, with warm-up and cool-down', () => {
 
 test('targets scale from the steady watts', () => {
   const w = new Workout(planOf(byId('int-4x4'), { warmup: false }), { steadyWatts: 200 });
-  assert.deepEqual(w.target(), { lo: 230, hi: 280, name: 'hard' });
+  assert.deepEqual(w.target(), { lo: 230, hi: 300, name: 'hard' });
   assert.equal(w.target(w.blocks[1]), null); // rest
 });
 
@@ -133,7 +133,7 @@ test('riders: stored and cleaned, with one default', () => {
 
 test('under 14: only free rows and steady rows up to 30 minutes', () => {
   const ids = sessionsFor(11).map((s) => s.id);
-  assert.deepEqual(ids, ['just-row', 'steady-10', 'steady-20', 'steady-30']);
+  assert.deepEqual(ids, ['just-row', 'steady-10', 'steady-20', 'steady-30', 'rate-18-20', 'rate-20-20', 'rate-20-30']);
   assert.equal(sessionsFor(0).length, sessionsFor(40).length);
 });
 

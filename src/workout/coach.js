@@ -16,6 +16,7 @@ const DIG = ['Dig in!', 'Come on, more power!', 'Push, push!'];
 const EASE = ['Ease off a little.', 'Steady, save some for later.'];
 const GOOD = ['That’s it!', 'Nice, hold that.'];
 const PRAISE = ['Great rowing!', 'Lovely and smooth.', 'You’re flying!', 'Brilliant, keep it up.'];
+const SLOWER = ['Rate down. Long and strong.', 'Slow the slide, fewer strokes.'], QUICKER = ['Rate up a little.', 'Quicker hands away.'];
 const PRAISE_AFTER = 30; // s in band before a young rower hears praise, and at least this between
 
 export class Coach {
@@ -26,6 +27,7 @@ export class Coach {
     this.block = null;
     this.smooth = 0;
     this.off = 0;
+    this.offRate = 0; // s off the stroke rate asked for
     this.sinceCall = Infinity;
     this.called = null; // 'low' | 'high' after a call, until back in band
     this.n = 0;
@@ -33,17 +35,19 @@ export class Coach {
 
   pick(list) { return list[this.n++ % list.length]; }
 
-  update(dt, w, watts) {
+  // spm: strokes a minute now, for the blocks that ask for a rate.
+  update(dt, w, watts, spm = 0) {
     const b = w.block;
     if (!b || w.done) return;
     this.smooth += (watts - this.smooth) * Math.min(1, dt / SMOOTH);
     this.sinceCall += dt;
     if (b !== this.block) {
       this.block = b;
-      this.off = 0; this.called = null; this.warned = false;
+      this.off = this.offRate = 0; this.called = null; this.warned = false;
       const t = w.target(b);
+      const r = w.rateTarget(b), at = r && !b.label.includes(r.rate) ? ` ${r.rate} strokes a minute.` : '';
       const what = b.kind === 'rest' && !t ? 'Rest. Well rowed.'
-        : t ? `${b.label}${b.label.toLowerCase() === t.name ? '' : `, ${t.name}`}: ${t.hi ? `${t.lo} to ${t.hi}` : `over ${t.lo}`} watts.` : `${b.label}.`;
+        : t ? `${b.label}${b.label.toLowerCase() === t.name ? '' : `, ${t.name}`}: ${t.hi ? `${t.lo} to ${t.hi}` : `over ${t.lo}`} watts.${at}` : `${b.label}.${at}`;
       this.say(what, b.kind === 'work' ? 'go' : 'info');
       return;
     }
@@ -60,6 +64,10 @@ export class Coach {
       if (this.inBand >= PRAISE_AFTER && this.sinceCall >= PRAISE_AFTER) { this.say(this.pick(PRAISE), 'good'); this.sinceCall = 0; this.inBand = 0; }
       return;
     }
+    // The rate comes first: at the right rate the power mostly looks after itself.
+    const r = w.rateTarget();
+    this.offRate = r && spm > 0 && (spm < r.lo || spm > r.hi) ? this.offRate + dt : 0;
+    if (this.offRate >= OFF_FOR * 2 && this.sinceCall >= QUIET) { this.say(this.pick(spm > r.hi ? SLOWER : QUICKER), spm > r.hi ? 'high' : 'low'); this.sinceCall = 0; this.offRate = 0; return; }
     if (state === 'ok') {
       this.off = 0;
       if (this.called && this.sinceCall > 3) { this.say(this.pick(GOOD), 'good'); this.called = null; }

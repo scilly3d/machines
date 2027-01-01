@@ -27,7 +27,9 @@ Every Trainer emits:
   drive starts (PM5), that is when it fires; otherwise when its stroke or stride count ticks (FTMS rowers,
   cross trainers with a stride count); otherwise one per cycle from the rate (bikes, cross trainers without
   strides).
-- **`state`**: `connecting`, `connected`, `disconnected`.
+- **`state`**: `connecting`, `connected`, `reconnecting` (a Bluetooth link dropped; the same Trainer tries for five minutes to get it back), `disconnected`.
+- **`curve`** a list of numbers after each drive, where the machine measures it (a PM5 with a green logo): the force
+  along the drive, as a shape without a unit.
 - **`raw`** `{ characteristic, bytes }` for every Bluetooth message, for working out a new machine.
 
 In a game:
